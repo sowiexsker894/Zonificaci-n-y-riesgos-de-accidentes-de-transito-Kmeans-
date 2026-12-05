@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RutaSegura · Zonas de riesgo de siniestros fatales</title>
+  <meta name="description" content="Zonificación de siniestros de tránsito fatales en el Perú con K-Means distribuido">
+  <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <!-- ============ LOGIN ============ -->
+  <main id="vista-login" class="login" hidden>
+    <section class="login-card" aria-labelledby="login-titulo">
+      <div class="marca marca-grande">
+        <img src="img/favicon.svg" alt="" width="40" height="40">
+        <div>
+          <h1 id="login-titulo">RutaSegura</h1>
+          <p>Zonas de riesgo de siniestros fatales · Perú</p>
+        </div>
+      </div>
+      <p class="login-intro">Plataforma para priorizar <strong>patrullaje preventivo</strong> y <strong>ubicación de ambulancias</strong>
+        a partir de 8 791 siniestros fatales reales georreferenciados (ONSV-MTC 2021-2025) agrupados con K-Means distribuido.</p>
+      <form id="form-login" novalidate>
+        <label for="usuario">Usuario</label>
+        <input id="usuario" name="usuario" autocomplete="username" required maxlength="40" placeholder="admin o analista">
+        <label for="clave">Contraseña</label>
+        <div class="campo-clave">
+          <input id="clave" name="clave" type="password" autocomplete="current-password" required maxlength="72">
+          <button type="button" id="ver-clave" class="btn-icono" aria-label="Mostrar contraseña" title="Mostrar contraseña">👁</button>
+        </div>
+        <p id="login-error" class="error" role="alert" hidden></p>
+        <button type="submit" class="btn btn-primario btn-ancho" id="btn-login">Ingresar</button>
+      </form>
+      <details class="ayuda">
+        <summary>Usuarios de prueba</summary>
+        <ul>
+          <li><code>admin / admin123</code> — administrador: registra siniestros y entrena el modelo.</li>
+          <li><code>analista / analista123</code> — lector: consulta zonas, riesgo y métricas.</li>
+        </ul>
+      </details>
+    </section>
+  </main>
+
+  <!-- ============ APLICACIÓN ============ -->
+  <div id="vista-app" class="app" hidden>
+    <header class="barra">
+      <button id="btn-menu" class="btn-icono menu-movil" aria-label="Abrir menú" aria-expanded="false">☰</button>
+      <div class="marca">
+        <img src="img/favicon.svg" alt="" width="28" height="28">
+        <span>RutaSegura</span>
+      </div>
+      <div id="estado-sistema" class="estado-sistema" title="Estado del clúster">
+        <span class="punto"></span><span class="texto">Conectando…</span>
+      </div>
+      <div class="usuario">
+        <span id="usuario-nombre"></span>
+        <span id="usuario-rol" class="chip"></span>
+        <button id="btn-salir" class="btn btn-sec btn-chico">Salir</button>
+      </div>
+    </header>
+
+    <nav id="menu" class="menu" aria-label="Secciones">
+      <a href="#impacto" data-vista="impacto"><span aria-hidden="true">📊</span> Impacto social</a>
+      <a href="#mapa" data-vista="mapa"><span aria-hidden="true">🗺️</span> Mapa de zonas</a>
+      <a href="#consultar" data-vista="consultar"><span aria-hidden="true">🎯</span> Consultar riesgo</a>
+      <a href="#siniestros" data-vista="siniestros"><span aria-hidden="true">📋</span> Siniestros</a>
+      <a href="#cluster" data-vista="cluster"><span aria-hidden="true">🖧</span> Clúster y modelo</a>
+      <div class="menu-pie">
+        <a href="/swagger" target="_blank" rel="noopener" data-externo>Documentación API ↗</a>
+      </div>
+    </nav>
+
+    <main class="contenido" id="contenido" tabindex="-1">
+
+      <!-- ===== Impacto social ===== -->
+      <section id="v-impacto" class="vista" hidden aria-labelledby="t-impacto">
+        <header class="vista-cab">
+          <h2 id="t-impacto">Impacto social</h2>
+          <p class="pregunta" id="pregunta"></p>
+        </header>
+        <div class="kpis" id="kpis"></div>
+        <div class="grid-2">
+          <article class="tarjeta">
+            <h3>¿A qué hora ocurren? <small>siniestros fatales reales por hora del día</small></h3>
+            <div id="graf-horas" class="grafico" role="img" aria-label="Siniestros por hora"></div>
+            <p class="nota" id="nota-horas"></p>
+          </article>
+          <article class="tarjeta">
+            <h3>¿Dónde se concentran? <small>% de fallecidos por zona</small></h3>
+            <div id="graf-zonas" class="barras-h"></div>
+          </article>
+        </div>
+        <article class="tarjeta">
+          <h3>Recomendaciones por zona <small>para PNP, SAMU y municipalidades</small></h3>
+          <div class="tabla-scroll">
+            <table class="tabla" id="tabla-recom">
+              <thead><tr><th>#</th><th>Zona</th><th>% fallecidos</th><th>Franja crítica</th><th>Tipo principal</th><th>Acción sugerida</th><th></th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <p class="nota">Cálculo sobre siniestros <strong>reales</strong> (no sintéticos) almacenados en PostgreSQL. La zona se asigna por el centroide K-Means más cercano.</p>
+        </article>
+      </section>
+
+      <!-- ===== Mapa de zonas ===== -->
+      <section id="v-mapa" class="vista" hidden aria-labelledby="t-mapa">
+        <header class="vista-cab">
+          <h2 id="t-mapa">Mapa de zonas de riesgo</h2>
+          <p>15 zonas obtenidas con K-Means distribuido en 3 nodos. Selecciona una zona para ver su detalle.</p>
+        </header>
+        <div class="mapa-layout">
+          <div class="mapa-cont">
+            <div id="mapa-zonas" class="mapa" aria-label="Mapa de zonas"></div>
+            <div class="leyenda" aria-hidden="true">
+              <span><i class="sw alto"></i>Prioridad alta (1-5)</span>
+              <span><i class="sw medio"></i>Media (6-10)</span>
+              <span><i class="sw bajo"></i>Vigilancia (11-15)</span>
+            </div>
+          </div>
+          <aside class="panel">
+            <div id="detalle-zona" class="detalle vacio">
+              <p>👈 Haz clic en una zona del mapa o de la lista.</p>
+            </div>
+            <ol id="lista-zonas" class="lista-zonas"></ol>
+          </aside>
+        </div>
+      </section>
+
+      <!-- ===== Consultar riesgo ===== -->
+      <section id="v-consultar" class="vista" hidden aria-labelledby="t-consultar">
+        <header class="vista-cab">
+          <h2 id="t-consultar">Consultar riesgo de un punto</h2>
+          <p>Haz clic en el mapa o elige una ciudad, ajusta la hora y calcula el riesgo estimado.</p>
+        </header>
+        <div class="mapa-layout">
+          <div class="mapa-cont"><div id="mapa-consulta" class="mapa" aria-label="Mapa para elegir punto"></div></div>
+          <aside class="panel">
+            <form id="form-predict" class="form" novalidate>
+              <label for="lugar">Lugar rápido</label>
+              <select id="lugar">
+                <option value="">— Elegir ciudad —</option>
+              </select>
+              <div class="fila-2">
+                <div><label for="p-lat">Latitud</label><input id="p-lat" type="number" step="0.0001" min="-19" max="1" required></div>
+                <div><label for="p-lon">Longitud</label><input id="p-lon" type="number" step="0.0001" min="-82" max="-68" required></div>
+              </div>
+              <label for="p-hora">Hora: <output id="p-hora-txt">18:00</output></label>
+              <input id="p-hora" type="range" min="0" max="23" value="18">
+              <div class="acciones">
+                <button type="button" id="btn-ubic" class="btn btn-sec">📍 Mi ubicación</button>
+                <button type="submit" class="btn btn-primario">Calcular riesgo</button>
+              </div>
+              <p id="predict-error" class="error" role="alert" hidden></p>
+            </form>
+            <div id="resultado" class="resultado" aria-live="polite"></div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- ===== Siniestros ===== -->
+      <section id="v-siniestros" class="vista" hidden aria-labelledby="t-sin">
+        <header class="vista-cab">
+          <h2 id="t-sin">Registro de siniestros</h2>
+          <p>Siniestros fatales almacenados en PostgreSQL. El administrador puede registrar nuevos casos; la zona se asigna automáticamente.</p>
+        </header>
+        <div class="grid-2 grid-sin">
+          <article class="tarjeta">
+            <form id="form-filtro" class="filtros">
+              <div><label for="f-depto">Departamento</label><select id="f-depto"><option value="">Todos</option></select></div>
+              <div><label for="f-lim">Mostrar</label>
+                <select id="f-lim"><option>20</option><option>50</option><option>100</option><option>200</option></select></div>
+              <button class="btn btn-sec" type="submit">Filtrar</button>
+            </form>
+            <p class="nota" id="sin-total"></p>
+            <div class="tabla-scroll alto">
+              <table class="tabla" id="tabla-sin">
+                <thead><tr><th>ID</th><th>Departamento</th><th>Hora</th><th>Fallecidos</th><th>Zona</th><th>Coordenadas</th><th class="solo-admin"></th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </article>
+          <article class="tarjeta">
+            <h3>Registrar siniestro</h3>
+            <p class="aviso solo-lector">🔒 Tu rol es <strong>lector</strong>: puedes consultar, pero solo el administrador registra o elimina siniestros.</p>
+            <form id="form-sin" class="form solo-admin" novalidate>
+              <p class="nota">Haz clic en el mini mapa para tomar las coordenadas.</p>
+              <div id="mapa-registro" class="mapa mini"></div>
+              <div class="fila-2">
+                <div><label for="s-lat">Latitud</label><input id="s-lat" type="number" step="0.0001" required></div>
+                <div><label for="s-lon">Longitud</label><input id="s-lon" type="number" step="0.0001" required></div>
+              </div>
+              <div class="fila-2">
+                <div><label for="s-hora">Hora (0-23)</label><input id="s-hora" type="number" min="0" max="23" required></div>
+                <div><label for="s-fall">Fallecidos</label><input id="s-fall" type="number" min="1" max="50" value="1" required></div>
+              </div>
+              <label for="s-depto">Departamento</label>
+              <select id="s-depto" required><option value="">— Elegir —</option></select>
+              <p id="sin-error" class="error" role="alert" hidden></p>
+              <button type="submit" class="btn btn-primario btn-ancho">Registrar</button>
+            </form>
+          </article>
+        </div>
+      </section>
+
+      <!-- ===== Clúster ===== -->
+      <section id="v-cluster" class="vista" hidden aria-labelledby="t-cluster">
+        <header class="vista-cab">
+          <h2 id="t-cluster">Clúster y modelo</h2>
+          <p>Estado en tiempo real de la API coordinadora, la base de datos, la caché y los 3 nodos de cómputo (WebSocket, cada 1 s).</p>
+        </header>
+        <div class="servicios" id="servicios"></div>
+        <div class="grid-2 arriba">
+          <article class="tarjeta">
+            <h3>Métricas en vivo <span id="ws-estado" class="chip">desconectado</span></h3>
+            <div class="kpis kpis-chicos" id="kpis-vivo"></div>
+            <div id="spark" class="grafico chico" role="img" aria-label="Peticiones por segundo"></div>
+            <p class="nota">Peticiones por segundo (últimos 60 s).</p>
+          </article>
+          <article class="tarjeta">
+            <h3>Latencia por endpoint <small>meta &lt; 100 ms</small></h3>
+            <div class="tabla-scroll alto">
+              <table class="tabla" id="tabla-lat"><thead><tr><th>Endpoint</th><th>n</th><th>p50</th><th>p95</th><th>máx</th><th></th></tr></thead><tbody></tbody></table>
+            </div>
+          </article>
+        </div>
+        <article class="tarjeta">
+          <h3>Reentrenar K-Means distribuido</h3>
+          <p class="aviso solo-lector">🔒 Solo el administrador puede lanzar un entrenamiento. Puedes ver el historial.</p>
+          <form id="form-entrenar" class="filtros solo-admin">
+            <div><label for="e-k">Número de zonas (k)</label><input id="e-k" type="number" min="2" max="60" value="15"></div>
+            <div><label for="e-it">Iteraciones máx.</label><input id="e-it" type="number" min="1" max="200" value="50"></div>
+            <button class="btn btn-primario" type="submit" id="btn-entrenar">Entrenar en el clúster</button>
+          </form>
+          <div id="res-entreno"></div>
+          <h4>Historial de entrenamientos</h4>
+          <div class="tabla-scroll">
+            <table class="tabla" id="tabla-ent"><thead><tr><th>ID</th><th>k</th><th>Iteraciones</th><th>SSE (km²)</th><th>Convergió</th><th>Duración</th><th>Nodos</th><th>Fecha</th></tr></thead><tbody></tbody></table>
+          </div>
+        </article>
+      </section>
+    </main>
+  </div>
+
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+  <dialog id="dlg-confirmar">
+    <form method="dialog">
+      <p id="dlg-texto"></p>
+      <div class="acciones"><button value="no" class="btn btn-sec">Cancelar</button><button value="si" class="btn btn-peligro">Eliminar</button></div>
+    </form>
+  </dialog>
+
+  <script src="vendor/leaflet/leaflet.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

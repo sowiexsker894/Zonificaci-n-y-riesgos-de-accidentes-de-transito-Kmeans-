@@ -78,6 +78,7 @@ func (s *Servidor) Handler() http.Handler {
 	m.HandleFunc("POST /api/login", s.login)
 	m.HandleFunc("GET /api/zonas", s.listarZonas)
 	m.HandleFunc("GET /api/zonas/{ranking}", s.zona)
+	m.HandleFunc("GET /api/resumen", s.resumen)
 	m.HandleFunc("POST /api/predict", s.predict)
 	m.HandleFunc("GET /api/siniestros", s.listarSiniestros)
 	m.HandleFunc("POST /api/siniestros", s.auth(s.crearSiniestro))
@@ -112,7 +113,11 @@ func (s *Servidor) mw(next http.Handler) http.Handler {
 		sw := &statusWriter{ResponseWriter: w, t0: time.Now(), status: 200}
 		next.ServeHTTP(sw, r)
 		ms := float64(time.Since(sw.t0).Microseconds()) / 1000
-		s.met.Registrar(r.Method+" "+r.Pattern, ms, sw.status)
+		ruta := r.Pattern // en Go 1.22+ ya incluye el método ("GET /api/zonas")
+		if ruta == "" {
+			ruta = r.Method + " (sin ruta)"
+		}
+		s.met.Registrar(ruta, ms, sw.status)
 	})
 }
 
@@ -242,6 +247,87 @@ func (s *Servidor) zona(w http.ResponseWriter, r *http.Request) {
 	s.cacheado(w, r, "zona:"+r.PathValue("ranking"), func() (any, int) { return s.zonas[n-1], 200 })
 }
 
+// resumen responde la pregunta de impacto social con los siniestros reales de Postgres:
+// ¿en qué zonas y horas se concentran los fallecidos? (caché Redis 60 s, se invalida al escribir).
+func (s *Servidor) resumen(w http.ResponseWriter, r *http.Request) {
+	s.cacheado(w, r, "resumen", func() (any, int) {
+		var total, fall int
+		if err := s.DB.QueryRow(`SELECT count(*), coalesce(sum(fallecidos),0) FROM siniestros`).Scan(&total, &fall); err != nil {
+			return map[string]string{"error": err.Error()}, 500
+		}
+		porHora, fallHora := make([]int, 24), make([]int, 24)
+		if rows, err := s.DB.Query(`SELECT hora, count(*), coalesce(sum(fallecidos),0) FROM siniestros WHERE hora BETWEEN 0 AND 23 GROUP BY hora`); err == nil {
+			for rows.Next() {
+				var h, c, f int
+				rows.Scan(&h, &c, &f)
+				porHora[h], fallHora[h] = c, f
+			}
+			rows.Close()
+		}
+		// franja de 3 h (circular) con más siniestros a nivel nacional
+		mejorIni, mejorSum := 0, -1
+		for i := 0; i < 24; i++ {
+			if sm := porHora[i] + porHora[(i+1)%24] + porHora[(i+2)%24]; sm > mejorSum {
+				mejorIni, mejorSum = i, sm
+			}
+		}
+		type zr struct {
+			Ranking      int     `json:"ranking"`
+			Zona         string  `json:"zona"`
+			Departamento string  `json:"departamento"`
+			Lat          float64 `json:"lat"`
+			Lon          float64 `json:"lon"`
+			Siniestros   int     `json:"siniestros_reales"`
+			Fallecidos   int     `json:"fallecidos_reales"`
+			Pct          float64 `json:"pct_fallecidos"`
+			FranjaPico   string  `json:"franja_pico_3h"`
+			HoraPico     int     `json:"hora_pico"`
+			Clase        string  `json:"clase_principal"`
+			Causa        string  `json:"causa_principal"`
+		}
+		zonas := []zr{}
+		if rows, err := s.DB.Query(`SELECT zona_ranking, count(*), coalesce(sum(fallecidos),0) FROM siniestros
+			WHERE zona_ranking IS NOT NULL GROUP BY zona_ranking ORDER BY 3 DESC, 1`); err == nil {
+			for rows.Next() {
+				var rk, c, f int
+				rows.Scan(&rk, &c, &f)
+				if rk < 1 || rk > len(s.zonas) {
+					continue
+				}
+				z := s.zonas[rk-1]
+				p := 0.0
+				if fall > 0 {
+					p = math.Round(float64(f)/float64(fall)*1000) / 10
+				}
+				zonas = append(zonas, zr{rk, z.Distrito + ", " + z.Provincia, z.Departamento, z.Lat, z.Lon, c, f, p, z.FranjaPico, z.HoraPico, z.Clase, z.Causa})
+			}
+			rows.Close()
+		}
+		top5 := 0.0
+		for i := 0; i < len(zonas) && i < 5; i++ {
+			top5 += zonas[i].Pct
+		}
+		return map[string]any{
+			"pregunta":            "¿En qué zonas y horas se concentran los siniestros de tránsito fatales en el Perú?",
+			"siniestros_reales":   total,
+			"fallecidos_reales":   fall,
+			"siniestros_por_hora": porHora,
+			"fallecidos_por_hora": fallHora,
+			"franja_nacional_3h":  fmt.Sprintf("%02d:00-%02d:59", mejorIni, (mejorIni+2)%24),
+			"pct_franja_nacional": math.Round(float64(mejorSum)/math.Max(1, float64(total))*1000) / 10,
+			"pct_fallecidos_top5": math.Round(top5*10) / 10,
+			"zonas":               zonas,
+		}, 200
+	})
+}
+
+// invalidar borra las claves de caché que dependen de la tabla siniestros.
+func (s *Servidor) invalidar(ctx context.Context) {
+	if s.Redis != nil {
+		s.Redis.Del(ctx, "resumen")
+	}
+}
+
 // zonaCercana devuelve el índice de la zona más cercana y la distancia en km.
 func (s *Servidor) zonaCercana(lat, lon float64) (int, float64) {
 	p := red.Proyectar(lat, lon)
@@ -358,6 +444,7 @@ func (s *Servidor) crearSiniestro(w http.ResponseWriter, r *http.Request) {
 		errj(w, 500, err.Error())
 		return
 	}
+	s.invalidar(r.Context())
 	js(w, 201, map[string]any{"id": id, "zona_ranking_asignada": zr, "mensaje": "siniestro registrado"})
 }
 
@@ -371,6 +458,7 @@ func (s *Servidor) borrarSiniestro(w http.ResponseWriter, r *http.Request) {
 		errj(w, 404, "siniestro no existe")
 		return
 	}
+	s.invalidar(r.Context())
 	js(w, 200, map[string]any{"eliminado": r.PathValue("id")})
 }
 
