@@ -1,0 +1,9 @@
+{
+  "peticiones": 200,
+  "segundos": 2.62,
+  "tasa_enviada_rps": 76.4,
+  "aceptadas_200": 111,
+  "rechazadas_429": 89,
+  "otras": 0,
+  "tasa_aceptada_rps": 42.4
+}

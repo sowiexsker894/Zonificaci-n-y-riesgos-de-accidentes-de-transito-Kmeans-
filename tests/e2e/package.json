@@ -1,0 +1,7 @@
+{
+  "name": "rutasegura-e2e",
+  "private": true,
+  "description": "Prueba E2E del frontend RutaSegura con Chrome headless",
+  "scripts": { "test": "node e2e.js" },
+  "dependencies": { "puppeteer-core": "^23.11.1" }
+}
