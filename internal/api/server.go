@@ -8,6 +8,7 @@ import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
+	"log"
 	"math"
 	"net/http"
 	"path/filepath"
@@ -31,6 +32,11 @@ type Config struct {
 	Nodos   []string
 	Secret  string
 	DataDir string
+	// Seguridad (TB2)
+	AllowedOrigins []string // lista blanca CORS / WebSocket
+	TrustProxy     bool     // confiar en X-Real-IP (API detrás de nginx)
+	RateRPS        float64  // peticiones por segundo por IP
+	RateBurst      float64  // ráfaga máxima por IP
 }
 
 type Servidor struct {
@@ -41,6 +47,10 @@ type Servidor struct {
 	met     *Metricas
 	logCons chan consulta
 	entMu   sync.Mutex // un entrenamiento a la vez
+
+	limGeneral *limitador
+	limLogin   *limitador
+	up         websocket.Upgrader
 }
 
 type consulta struct {
@@ -49,8 +59,24 @@ type consulta struct {
 	riesgo, ms float64
 }
 
+// base crea el servidor con sus políticas de seguridad (sin tocar la base de datos).
+func base(c Config) *Servidor {
+	if c.RateRPS <= 0 {
+		c.RateRPS = 20
+	}
+	if c.RateBurst <= 0 {
+		c.RateBurst = 60
+	}
+	s := &Servidor{Config: c, met: NuevaMetricas(), logCons: make(chan consulta, 1024),
+		limGeneral: nuevoLimitador(c.RateRPS, c.RateBurst),
+		limLogin:   nuevoLimitador(5.0/60, 5), // 5 intentos por minuto por IP (anti fuerza bruta)
+	}
+	s.up = websocket.Upgrader{CheckOrigin: s.origenPermitido}
+	return s
+}
+
 func Nuevo(c Config) (*Servidor, error) {
-	s := &Servidor{Config: c, met: NuevaMetricas(), logCons: make(chan consulta, 1024)}
+	s := base(c)
 	zs, err := CargarZonas(c.DB)
 	if err != nil {
 		return nil, err
@@ -81,9 +107,9 @@ func (s *Servidor) Handler() http.Handler {
 	m.HandleFunc("GET /api/resumen", s.resumen)
 	m.HandleFunc("POST /api/predict", s.predict)
 	m.HandleFunc("GET /api/siniestros", s.listarSiniestros)
-	m.HandleFunc("POST /api/siniestros", s.auth(s.crearSiniestro))
-	m.HandleFunc("DELETE /api/siniestros/{id}", s.auth(s.borrarSiniestro))
-	m.HandleFunc("POST /api/entrenar", s.auth(s.entrenar))
+	m.HandleFunc("POST /api/siniestros", s.admin(s.crearSiniestro))
+	m.HandleFunc("DELETE /api/siniestros/{id}", s.admin(s.borrarSiniestro))
+	m.HandleFunc("POST /api/entrenar", s.admin(s.entrenar))
 	m.HandleFunc("GET /api/entrenamientos", s.auth(s.entrenamientos))
 	m.HandleFunc("GET /api/admin/metricas", s.auth(s.metricas))
 	m.HandleFunc("GET /ws/metricas", s.ws)
@@ -96,16 +122,15 @@ func (s *Servidor) Handler() http.Handler {
 	return s.mw(m)
 }
 
-// mw: CORS, cronómetro (X-Response-Time) y registro de métricas por ruta.
+// mw: cabeceras de seguridad, CORS, límite de tasa, límite de cuerpo,
+// cronómetro (X-Response-Time) y registro de métricas por ruta.
 func (s *Servidor) mw(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Access-Control-Allow-Origin", "*")
-		w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type")
-		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
-		if r.Method == "OPTIONS" {
-			w.WriteHeader(204)
+		cabecerasSeguridad(w, r)
+		if s.cors(w, r) || s.limitar(w, r) {
 			return
 		}
+		r.Body = http.MaxBytesReader(w, r.Body, maxCuerpo)
 		if strings.HasPrefix(r.URL.Path, "/ws/") {
 			next.ServeHTTP(w, r) // WebSocket necesita el ResponseWriter original (Hijack)
 			return
@@ -153,17 +178,6 @@ func js(w http.ResponseWriter, code int, v any) {
 
 func errj(w http.ResponseWriter, code int, msg string) { js(w, code, map[string]string{"error": msg}) }
 
-func (s *Servidor) auth(h http.HandlerFunc) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		tok := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
-		if _, err := ValidarToken(s.Secret, tok); err != nil {
-			errj(w, 401, "se requiere JWT válido (POST /api/login)")
-			return
-		}
-		h(w, r)
-	}
-}
-
 func (s *Servidor) health(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), time.Second)
 	defer cancel()
@@ -186,13 +200,14 @@ func (s *Servidor) health(w http.ResponseWriter, r *http.Request) {
 
 func (s *Servidor) login(w http.ResponseWriter, r *http.Request) {
 	var b struct{ Usuario, Clave string }
-	if json.NewDecoder(r.Body).Decode(&b) != nil {
-		errj(w, 400, "JSON inválido")
+	if json.NewDecoder(r.Body).Decode(&b) != nil || b.Usuario == "" || b.Clave == "" || len(b.Usuario) > 40 || len(b.Clave) > 72 {
+		errj(w, 400, "se requieren usuario y clave")
 		return
 	}
 	var rol string
 	err := s.DB.QueryRow(`SELECT rol FROM usuarios WHERE usuario=$1 AND clave_sha256=$2`, b.Usuario, sha(b.Clave)).Scan(&rol)
 	if err != nil {
+		log.Printf("login fallido: usuario=%q ip=%s", b.Usuario, s.ipCliente(r))
 		errj(w, 401, "credenciales inválidas")
 		return
 	}
@@ -361,7 +376,7 @@ func (s *Servidor) predict(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if *b.Lat < -19 || *b.Lat > 1 || *b.Lon < -82 || *b.Lon > -68 {
+	if !enPeru(*b.Lat, *b.Lon) {
 		errj(w, 400, "coordenadas fuera del Perú")
 		return
 	}
@@ -409,7 +424,8 @@ func (s *Servidor) listarSiniestros(w http.ResponseWriter, r *http.Request) {
 	s.DB.QueryRow(`SELECT count(*) FROM siniestros WHERE ($1='' OR departamento=$1)`, dep).Scan(&total)
 	rows, err := s.DB.Query(`SELECT id,lat,lon,hora,fallecidos,coalesce(departamento,''),coalesce(zona_ranking,0) FROM siniestros WHERE ($1='' OR departamento=$1) ORDER BY id DESC LIMIT $2`, dep, lim)
 	if err != nil {
-		errj(w, 500, err.Error())
+		log.Printf("listar siniestros: %v", err)
+		errj(w, 500, "error interno al consultar la base de datos")
 		return
 	}
 	defer rows.Close()
@@ -435,13 +451,26 @@ func (s *Servidor) crearSiniestro(w http.ResponseWriter, r *http.Request) {
 		errj(w, 400, "se requieren lat, lon y hora (0-23)")
 		return
 	}
+	b.Departamento = strings.ToUpper(strings.TrimSpace(b.Departamento))
+	switch {
+	case !enPeru(*b.Lat, *b.Lon):
+		errj(w, 400, "coordenadas fuera del Perú")
+		return
+	case b.Fallecidos < 1 || b.Fallecidos > 50:
+		errj(w, 400, "fallecidos debe estar entre 1 y 50")
+		return
+	case !departamentos[b.Departamento]:
+		errj(w, 400, "departamento no válido")
+		return
+	}
 	mejor, _ := s.zonaCercana(*b.Lat, *b.Lon)
 	zr := s.zonas[mejor].Ranking
 	var id int
 	err := s.DB.QueryRow(`INSERT INTO siniestros(lat,lon,hora,fallecidos,departamento,zona_ranking) VALUES($1,$2,$3,$4,$5,$6) RETURNING id`,
-		*b.Lat, *b.Lon, *b.Hora, b.Fallecidos, strings.ToUpper(b.Departamento), zr).Scan(&id)
+		*b.Lat, *b.Lon, *b.Hora, b.Fallecidos, b.Departamento, zr).Scan(&id)
 	if err != nil {
-		errj(w, 500, err.Error())
+		log.Printf("crear siniestro: %v", err)
+		errj(w, 500, "error interno al guardar el siniestro")
 		return
 	}
 	s.invalidar(r.Context())
@@ -449,7 +478,12 @@ func (s *Servidor) crearSiniestro(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Servidor) borrarSiniestro(w http.ResponseWriter, r *http.Request) {
-	res, err := s.DB.Exec(`DELETE FROM siniestros WHERE id=$1`, r.PathValue("id"))
+	id, err := strconv.Atoi(r.PathValue("id"))
+	if err != nil || id < 1 {
+		errj(w, 400, "id debe ser un entero positivo")
+		return
+	}
+	res, err := s.DB.Exec(`DELETE FROM siniestros WHERE id=$1`, id)
 	if err != nil {
 		errj(w, 404, "siniestro no existe")
 		return
@@ -507,7 +541,8 @@ func (s *Servidor) entrenar(w http.ResponseWriter, r *http.Request) {
 func (s *Servidor) entrenamientos(w http.ResponseWriter, r *http.Request) {
 	rows, err := s.DB.Query(`SELECT id,k,iteraciones,sse,convergio,duracion_ms,nodos,creado FROM entrenamientos ORDER BY id DESC LIMIT 20`)
 	if err != nil {
-		errj(w, 500, err.Error())
+		log.Printf("entrenamientos: %v", err)
+		errj(w, 500, "error interno al consultar la base de datos")
 		return
 	}
 	defer rows.Close()
@@ -531,14 +566,16 @@ func (s *Servidor) snapshot() map[string]any {
 
 func (s *Servidor) metricas(w http.ResponseWriter, r *http.Request) { js(w, 200, s.snapshot()) }
 
-var up = websocket.Upgrader{CheckOrigin: func(*http.Request) bool { return true }}
-
 func (s *Servidor) ws(w http.ResponseWriter, r *http.Request) {
 	if _, err := ValidarToken(s.Secret, r.URL.Query().Get("token")); err != nil {
 		errj(w, 401, "token requerido en ?token=")
 		return
 	}
-	c, err := up.Upgrade(w, r, nil)
+	if !s.origenPermitido(r) {
+		errj(w, 403, "origen no permitido para WebSocket")
+		return
+	}
+	c, err := s.up.Upgrade(w, r, nil)
 	if err != nil {
 		return
 	}
