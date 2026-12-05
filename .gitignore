@@ -3,3 +3,7 @@ data/siniestros_sucio.csv
 data/siniestros_limpio.csv
 bin/
 __pycache__/
+
+# Archivos temporales de Office y secretos
+~$*
+.env
