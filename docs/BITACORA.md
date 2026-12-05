@@ -540,7 +540,7 @@ Se trabajó en la rama `feature/tb2-frontend`, un paso a la vez (no se pasó al 
 | 04/12 | Word se cerraba al exportar el informe a PDF por COM | Se exportó una copia; el PDF solo se usó para revisar el formato |
 
 ### Pendientes (usuarias)
-- [ ] Completar las actividades del TB2 de cada integrante en el Anexo C (resaltadas en amarillo).
+- [x] Anexo C: el equipo confirmó participación por igual en el TB2.
 - [ ] Pegar la captura del tablero Kanban en el Anexo B y mover las tarjetas en GitHub.
 - [ ] Abrir el informe en Word y aceptar actualizar los campos (índice).
 - [ ] Revisar la fecha de la portada y el enlace del video.

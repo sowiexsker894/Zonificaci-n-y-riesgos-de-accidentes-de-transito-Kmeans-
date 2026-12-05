@@ -666,9 +666,10 @@ for nombre in ("Nicole Sihuincha Schermuly", "Ximena Chavarria Barrios"):
     tr = copy.deepcopy(tp.rows[-1]._tr)
     tp._tbl.append(tr)
     reemplazar(tp.rows[-1].cells[0].paragraphs[0], f"{nombre} (TB2)")
-    reemplazar(tp.rows[-1].cells[1].paragraphs[0], "[Completar: actividades realizadas en el TB2]")
-    for r in tp.rows[-1].cells[1].paragraphs[0].runs:
-        r.font.highlight_color = WD_COLOR_INDEX.YELLOW
+    # participación del TB2 confirmada por el equipo: ambas integrantes por igual
+    reemplazar(tp.rows[-1].cells[1].paragraphs[0], "Participación por igual en el TB2: frontend web RutaSegura; políticas de seguridad "
+               "de la API; pruebas funcionales, E2E y experimentos de carga y de limitación de tasa; análisis de impacto social y "
+               "validación temporal; redacción del informe final; gestión del repositorio y del tablero Kanban")
 
 # Anexo E: detalle de pruebas (al final del documento)
 fin = d.add_paragraph()
