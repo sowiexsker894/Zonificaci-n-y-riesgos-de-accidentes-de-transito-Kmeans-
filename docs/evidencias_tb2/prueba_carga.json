@@ -1,0 +1,38 @@
+[
+  {
+    "clientes": 1,
+    "peticiones": 3000,
+    "ok": 3000,
+    "throughput_rps": 82.5,
+    "p50_ms": 7.81,
+    "p95_ms": 28.53,
+    "p99_ms": 30.82,
+    "max_ms": 90.95,
+    "media_ms": 11.82,
+    "pct_bajo_100ms": 100.0
+  },
+  {
+    "clientes": 10,
+    "peticiones": 3000,
+    "ok": 3000,
+    "throughput_rps": 677.0,
+    "p50_ms": 13.61,
+    "p95_ms": 20.02,
+    "p99_ms": 29.27,
+    "max_ms": 137.12,
+    "media_ms": 14.51,
+    "pct_bajo_100ms": 99.67
+  },
+  {
+    "clientes": 50,
+    "peticiones": 3000,
+    "ok": 3000,
+    "throughput_rps": 643.5,
+    "p50_ms": 66.31,
+    "p95_ms": 109.89,
+    "p99_ms": 130.33,
+    "max_ms": 169.88,
+    "media_ms": 62.91,
+    "pct_bajo_100ms": 90.33
+  }
+]

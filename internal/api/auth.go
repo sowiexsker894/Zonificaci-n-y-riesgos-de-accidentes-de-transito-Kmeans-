@@ -26,21 +26,31 @@ func NuevoToken(secret, usuario, rol string, dur time.Duration) string {
 	return body + "." + firmar(secret, body)
 }
 
-func ValidarToken(secret, tok string) (usuario string, err error) {
+// Claims: datos firmados dentro del token.
+type Claims struct {
+	Sub string `json:"sub"`
+	Rol string `json:"rol"`
+	Exp int64  `json:"exp"`
+}
+
+// ValidarClaims comprueba la firma HMAC-SHA256 (comparación en tiempo constante) y la expiración.
+func ValidarClaims(secret, tok string) (Claims, error) {
+	var c Claims
 	p := strings.Split(tok, ".")
 	if len(p) != 3 || !hmac.Equal([]byte(firmar(secret, p[0]+"."+p[1])), []byte(p[2])) {
-		return "", errors.New("token inválido")
+		return c, errors.New("token inválido")
 	}
 	raw, err := b64.DecodeString(p[1])
 	if err != nil {
-		return "", err
-	}
-	var c struct {
-		Sub string `json:"sub"`
-		Exp int64  `json:"exp"`
+		return c, err
 	}
 	if json.Unmarshal(raw, &c) != nil || time.Now().Unix() > c.Exp {
-		return "", errors.New("token expirado")
+		return c, errors.New("token expirado")
 	}
-	return c.Sub, nil
+	return c, nil
+}
+
+func ValidarToken(secret, tok string) (usuario string, err error) {
+	c, err := ValidarClaims(secret, tok)
+	return c.Sub, err
 }

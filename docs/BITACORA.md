@@ -502,3 +502,51 @@ Ranking por fallecidos. Las cifras "reales" cuentan solo `es_sintetico = 0`.
 - Estructura: 3 diapositivas de recordatorio de la PC3, 13 de la PC4 (arquitectura, topología en estrella y su justificación, nodo y coordinador en Go, entrenamiento distribuido, API, latencia, PostgreSQL, Redis, pruebas, demo), mejora continua, conclusiones, limitaciones y cierre. Cada diapositiva trae notas del orador.
 - Se descargó la tipografía en `docs/fuentes/Poppins/` (hay que instalarla en el equipo que expone). Las imágenes usadas están en `docs/ppt_assets/`.
 - Se usaron las cifras corregidas de la mejora continua (k de 5 a 60, no de 2 a 30; cifras de impacto no solo con registros reales).
+
+---
+
+## 11. TB2 — Trabajo final (04/12/2026) **[Informe: secciones 3.12 a 3.16]**
+
+Se trabajó en la rama `feature/tb2-frontend`, un paso a la vez (no se pasó al siguiente hasta verificar el anterior).
+
+### Paso 0 — Limpieza del repositorio
+- Se quitaron del repo los archivos temporales de Office (`docs/~$...docx`, `docs/~$...pptx`) y se agregaron `~$*` y `.env` al `.gitignore`.
+
+### Paso 1 — Frontend web RutaSegura
+- SPA sin framework en `web/public` (HTML, CSS, JS + Leaflet 1.9.4 incluido localmente), servida por nginx (`web/nginx.conf`) en el puerto 3000. nginx reenvía `/api`, `/ws`, `/health` y `/swagger` a la API (mismo origen).
+- Vistas: login, Impacto social, Mapa de zonas, Consultar riesgo (con riesgo por cada hora del día), Siniestros (registro y eliminación) y Clúster y modelo (WebSocket en vivo y reentrenamiento).
+- Nuevo endpoint `GET /api/resumen`: responde la pregunta de impacto social con los siniestros reales de Postgres (caché Redis, se invalida al registrar o eliminar).
+- **Bug encontrado y corregido:** las métricas mostraban "POST POST /api/login" porque `r.Pattern` ya incluye el método en Go 1.22.
+
+### Paso 2 — Políticas de seguridad de la API
+- `internal/api/seguridad.go`: CORS con lista blanca, verificación de origen del WebSocket, roles (admin/lector), token bucket por IP (20 req/s, ráfaga 60; login 5/min), cabeceras de seguridad, cuerpo máximo de 64 KB y validación de entradas. `cmd/api/main.go` lee la configuración del entorno y agrega `ReadHeaderTimeout`.
+- **Defecto de seguridad encontrado por la prueba E2E:** un lector podía registrar siniestros (la API respondía 201). Ahora responde 403.
+- Secretos en `.env` (`.env.example` versionado). Postgres y Redis solo en 127.0.0.1. 9 pruebas unitarias en `seguridad_test.go`.
+
+### Paso 3 — Evaluación experimental
+- `scripts/06_pruebas_funcionales.py`: 41/41 casos pasan. E1 (rate limiting): 111 de 200 aceptadas, igual al valor teórico (60 + 20 × 2.62 s). E2 (carga): p99 de 29 ms con 10 clientes; 90 % < 100 ms con 50 clientes.
+- `tests/e2e/e2e.js` (Chrome headless): 19/19 casos pasan y deja 11 capturas en `docs/evidencias_tb2/capturas`.
+- `scripts/07_impacto_social.py`: 5 zonas = 56.7 % de los fallecidos; franja nacional 18:00-20:59; viernes a domingo 49.4 %. **Validación temporal** (2021-2023 → 2024-2025): las 5 zonas críticas explican el 63.3 % de los fallecidos futuros, Spearman 0.70, lift ×1.54 de la franja crítica.
+
+### Paso 4 — Informe final
+- `scripts/08_informe_tb2.py` genera `docs/1ACC0065_TB2_202610_Informe_U20221a963.docx` a partir del informe de la PC4 (60 páginas, tablas 22-39, figuras 13-25).
+- Correcciones de la PC4: se eliminaron 8 textos guía que quedaron en la sección 3.10.3, "Figura 09" pasó a "Figura 9" y se reinició la numeración de las listas (las conclusiones empezaban en 10).
+
+### Incidencias
+| Fecha | Problema | Solución |
+|---|---|---|
+| 04/12 | El puerto 8080 estaba ocupado por otra copia del proyecto en Docker (`...kmeans--main`) | Puertos configurables en `.env` (`API_PORT=8081` en este equipo) |
+| 04/12 | El puerto 5432 lo usa un PostgreSQL instalado en Windows | `PG_PORT` configurable (55432 en este equipo) |
+| 04/12 | Word se cerraba al exportar el informe a PDF por COM | Se exportó una copia; el PDF solo se usó para revisar el formato |
+
+### Pendientes (usuarias)
+- [x] Anexo C: el equipo confirmó participación por igual en el TB2.
+- [ ] Pegar la captura del tablero Kanban en el Anexo B y mover las tarjetas en GitHub.
+- [ ] Abrir el informe en Word y aceptar actualizar los campos (índice).
+- [ ] Revisar la fecha de la portada y el enlace del video.
+- [ ] Crear el pull request `feature/tb2-frontend → develop → main`.
+
+### Paso 6 — Presentación y demo (04/12/2026)
+- `scripts/09_ppt_tb2.py` genera `docs/TB2_Presentacion.pptx`: 15 diapositivas con el diseño de la PC4 (Poppins, #418CFF) y notas del orador en cada una.
+- `docs/GUIA_DEMO.md`: demo del TB2 de unos 7 minutos desde el frontend, con los comandos de seguridad verificados en PowerShell (403, CORS 403, 401→429). La demo por comandos de la PC4 queda como plan B.
+- `docs/GUION_DEFENSA.md`: reparto de diapositivas, mensajes clave y 13 preguntas probables del docente con respuestas cortas.

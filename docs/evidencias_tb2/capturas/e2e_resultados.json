@@ -1,0 +1,97 @@
+[
+  {
+    "caso": "Login con contraseña incorrecta muestra error",
+    "ok": true,
+    "det": "Usuario o contraseña incorrectos."
+  },
+  {
+    "caso": "Login admin entra a la app con rol Administrador",
+    "ok": true,
+    "det": ""
+  },
+  {
+    "caso": "Impacto social muestra KPIs reales",
+    "ok": true,
+    "det": "8,791 | 10,492 | 56.4 % | 18:00-20:59 | SAN MARTIN DE PORRES"
+  },
+  {
+    "caso": "Tabla de recomendaciones tiene 15 zonas",
+    "ok": true,
+    "det": ""
+  },
+  {
+    "caso": "Mapa dibuja 15 zonas",
+    "ok": true,
+    "det": ""
+  },
+  {
+    "caso": "Detalle de la zona 1 se carga",
+    "ok": true,
+    "det": "1 SAN MARTIN DE PORRES"
+  },
+  {
+    "caso": "Consulta de riesgo en Lima a las 19:00 devuelve un nivel",
+    "ok": true,
+    "det": "RIESGO ALTO"
+  },
+  {
+    "caso": "Tira de 24 horas generada",
+    "ok": true,
+    "det": ""
+  },
+  {
+    "caso": "Consulta por ciudad rápida (Juliaca) responde",
+    "ok": true,
+    "det": "RIESGO MEDIOa las 19:000.60"
+  },
+  {
+    "caso": "Coordenadas fuera del Perú → mensaje de error",
+    "ok": true,
+    "det": "coordenadas fuera del Perú"
+  },
+  {
+    "caso": "Validación del formulario de registro (campos vacíos)",
+    "ok": true,
+    "det": "Revisa: latitud dentro del Perú (−19 a 1), longitud dentro del Perú (−82 a −68), hora entre 0 y 23, departamento."
+  },
+  {
+    "caso": "Registrar siniestro desde la UI (admin)",
+    "ok": true,
+    "det": "8,791 siniestros · mostrando los 20 más recientes. → 8,792 siniestros · mostrando los 20 más recientes.; nuevo id 8799"
+  },
+  {
+    "caso": "Eliminar siniestro con confirmación",
+    "ok": true,
+    "det": "8,791 siniestros · mostrando los 20 más recientes."
+  },
+  {
+    "caso": "Clúster: 6 servicios activos (API, Postgres, Redis, 3 nodos)",
+    "ok": true,
+    "det": ""
+  },
+  {
+    "caso": "WebSocket de métricas en vivo conectado",
+    "ok": true,
+    "det": ""
+  },
+  {
+    "caso": "Entrenamiento distribuido desde la UI",
+    "ok": true,
+    "det": "17iteraciones (convergió)26 msen 3 nodos · 1.50 ms/iter50,787,564SSE (km²)Entrenamiento #6 guardado en PostgreSQL · 15 c"
+  },
+  {
+    "caso": "Lector: formulario de registro oculto y aviso visible",
+    "ok": true,
+    "det": ""
+  },
+  {
+    "caso": "API rechaza escritura de un lector (403)",
+    "ok": true,
+    "det": "status 403"
+  },
+  {
+    "caso": "Sin errores de JavaScript ni violaciones de CSP en consola",
+    "ok": true,
+    "det": ""
+  }
+]

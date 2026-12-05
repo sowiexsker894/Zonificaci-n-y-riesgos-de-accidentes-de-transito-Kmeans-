@@ -1,0 +1,236 @@
+{
+  "pregunta": "¿En qué zonas y horas se concentran los siniestros de tránsito fatales en el Perú?",
+  "datos": {
+    "siniestros_reales": 9105,
+    "fallecidos": 10858,
+    "periodo": "2021-01-01 a 2025-12-30",
+    "distancia_mediana_al_centroide_km": 55.6
+  },
+  "P1_donde": {
+    "zonas_para_50pct_fallecidos": 5,
+    "zonas_para_80pct_fallecidos": 10,
+    "pct_fallecidos_top5": 56.7,
+    "ranking": [
+      {
+        "ranking_modelo": 1,
+        "zona": "San Martin De Porres (Lima)",
+        "siniestros": 2010,
+        "fallecidos": 2154,
+        "pct": 19.8,
+        "pct_acum": 19.8,
+        "franja": "05:00-07:59",
+        "ini": 5,
+        "pct_en_franja": 17.8,
+        "clase": "ATROPELLO"
+      },
+      {
+        "ranking_modelo": 2,
+        "zona": "Viru (La Libertad)",
+        "siniestros": 873,
+        "fallecidos": 1097,
+        "pct": 10.1,
+        "pct_acum": 29.9,
+        "franja": "18:00-20:59",
+        "ini": 18,
+        "pct_en_franja": 21.8,
+        "clase": "DESPISTE"
+      },
+      {
+        "ranking_modelo": 3,
+        "zona": "Anta (Cusco)",
+        "siniestros": 853,
+        "fallecidos": 1031,
+        "pct": 9.5,
+        "pct_acum": 39.4,
+        "franja": "17:00-19:59",
+        "ini": 17,
+        "pct_en_franja": 21.2,
+        "clase": "DESPISTE"
+      },
+      {
+        "ranking_modelo": 4,
+        "zona": "Salas (Ica)",
+        "siniestros": 746,
+        "fallecidos": 987,
+        "pct": 9.1,
+        "pct_acum": 48.5,
+        "franja": "04:00-06:59",
+        "ini": 4,
+        "pct_en_franja": 18.0,
+        "clase": "DESPISTE"
+      },
+      {
+        "ranking_modelo": 5,
+        "zona": "Cerro Colorado (Arequipa)",
+        "siniestros": 699,
+        "fallecidos": 884,
+        "pct": 8.1,
+        "pct_acum": 56.7,
+        "franja": "18:00-20:59",
+        "ini": 18,
+        "pct_en_franja": 20.6,
+        "clase": "CHOQUE"
+      },
+      {
+        "ranking_modelo": 6,
+        "zona": "Juliaca (Puno)",
+        "siniestros": 597,
+        "fallecidos": 719,
+        "pct": 6.6,
+        "pct_acum": 63.3,
+        "franja": "18:00-20:59",
+        "ini": 18,
+        "pct_en_franja": 23.6,
+        "clase": "CHOQUE"
+      },
+      {
+        "ranking_modelo": 7,
+        "zona": "Castilla (Piura)",
+        "siniestros": 558,
+        "fallecidos": 618,
+        "pct": 5.7,
+        "pct_acum": 69.0,
+        "franja": "19:00-21:59",
+        "ini": 19,
+        "pct_en_franja": 22.0,
+        "clase": "CHOQUE"
+      },
+      {
+        "ranking_modelo": 8,
+        "zona": "La Oroya (Junin)",
+        "siniestros": 468,
+        "fallecidos": 617,
+        "pct": 5.7,
+        "pct_acum": 74.7,
+        "franja": "18:00-20:59",
+        "ini": 18,
+        "pct_en_franja": 18.4,
+        "clase": "DESPISTE"
+      },
+      {
+        "ranking_modelo": 9,
+        "zona": "Guadalupe (La Libertad)",
+        "siniestros": 509,
+        "fallecidos": 572,
+        "pct": 5.3,
+        "pct_acum": 79.9,
+        "franja": "19:00-21:59",
+        "ini": 19,
+        "pct_en_franja": 25.5,
+        "clase": "CHOQUE"
+      },
+      {
+        "ranking_modelo": 10,
+        "zona": "Ilave (Puno)",
+        "siniestros": 503,
+        "fallecidos": 568,
+        "pct": 5.2,
+        "pct_acum": 85.2,
+        "franja": "18:00-20:59",
+        "ini": 18,
+        "pct_en_franja": 21.9,
+        "clase": "CHOQUE"
+      },
+      {
+        "ranking_modelo": 11,
+        "zona": "Casma (Ancash)",
+        "siniestros": 362,
+        "fallecidos": 529,
+        "pct": 4.9,
+        "pct_acum": 90.0,
+        "franja": "18:00-20:59",
+        "ini": 18,
+        "pct_en_franja": 18.2,
+        "clase": "DESPISTE"
+      },
+      {
+        "ranking_modelo": 12,
+        "zona": "Jaen (Cajamarca)",
+        "siniestros": 365,
+        "fallecidos": 445,
+        "pct": 4.1,
+        "pct_acum": 94.1,
+        "franja": "05:00-07:59",
+        "ini": 5,
+        "pct_en_franja": 16.7,
+        "clase": "DESPISTE"
+      },
+      {
+        "ranking_modelo": 13,
+        "zona": "Nueva Cajamarca (San Martin)",
+        "siniestros": 290,
+        "fallecidos": 322,
+        "pct": 3.0,
+        "pct_acum": 97.1,
+        "franja": "18:00-20:59",
+        "ini": 18,
+        "pct_en_franja": 23.8,
+        "clase": "CHOQUE"
+      },
+      {
+        "ranking_modelo": 14,
+        "zona": "Yarinacocha (Ucayali)",
+        "siniestros": 206,
+        "fallecidos": 247,
+        "pct": 2.3,
+        "pct_acum": 99.4,
+        "franja": "19:00-21:59",
+        "ini": 19,
+        "pct_en_franja": 19.9,
+        "clase": "CHOQUE"
+      },
+      {
+        "ranking_modelo": 15,
+        "zona": "San Juan Bautista (Loreto)",
+        "siniestros": 66,
+        "fallecidos": 68,
+        "pct": 0.6,
+        "pct_acum": 100.0,
+        "franja": "18:00-20:59",
+        "ini": 18,
+        "pct_en_franja": 25.8,
+        "clase": "CHOQUE"
+      }
+    ]
+  },
+  "P2_cuando": {
+    "franja_nacional": "18:00-20:59",
+    "pct_siniestros_franja_nacional": 19.4,
+    "pct_fallecidos_18_a_06h": 52.3,
+    "pct_fallecidos_vie_a_dom": 49.4,
+    "fallecidos_por_dia": {
+      "Lunes": 1625,
+      "Martes": 1308,
+      "Miércoles": 1282,
+      "Jueves": 1280,
+      "Viernes": 1413,
+      "Sábado": 1799,
+      "Domingo": 2151
+    }
+  },
+  "validacion_temporal": {
+    "entrenamiento": "2021-2023",
+    "prueba": "2024-2025",
+    "fallecidos_prueba": 2681,
+    "top5_entrenamiento": [
+      "San Martin De Porres (Lima)",
+      "Viru (La Libertad)",
+      "Anta (Cusco)",
+      "Salas (Ica)",
+      "Juliaca (Puno)"
+    ],
+    "top5_prueba": [
+      "San Martin De Porres (Lima)",
+      "Anta (Cusco)",
+      "Salas (Ica)",
+      "Viru (La Libertad)",
+      "Cerro Colorado (Arequipa)"
+    ],
+    "coincidencias_top5": 4,
+    "pct_fallecidos_prueba_en_top5_entrenamiento": 63.3,
+    "spearman_ranking_zonas": 0.704,
+    "pct_fallecidos_prueba_en_franja_critica_aprendida": 19.3,
+    "azar_3h_de_24h": 12.5,
+    "lift_franja": 1.54
+  }
+}
