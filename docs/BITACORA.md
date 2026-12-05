@@ -545,3 +545,8 @@ Se trabajó en la rama `feature/tb2-frontend`, un paso a la vez (no se pasó al 
 - [ ] Abrir el informe en Word y aceptar actualizar los campos (índice).
 - [ ] Revisar la fecha de la portada y el enlace del video.
 - [ ] Crear el pull request `feature/tb2-frontend → develop → main`.
+
+### Paso 6 — Presentación y demo (04/12/2026)
+- `scripts/09_ppt_tb2.py` genera `docs/TB2_Presentacion.pptx`: 15 diapositivas con el diseño de la PC4 (Poppins, #418CFF) y notas del orador en cada una.
+- `docs/GUIA_DEMO.md`: demo del TB2 de unos 7 minutos desde el frontend, con los comandos de seguridad verificados en PowerShell (403, CORS 403, 401→429). La demo por comandos de la PC4 queda como plan B.
+- `docs/GUION_DEFENSA.md`: reparto de diapositivas, mensajes clave y 13 preguntas probables del docente con respuestas cortas.

@@ -541,3 +541,56 @@
 - [ ] Agregar el enlace del video (Anexo A).
 - [ ] Insertar la captura del Kanban (Anexo B).
 - [ ] Confirmar el reporte de participación con Ximena (Anexo C).
+
+---
+
+# TB2 — Sustentación final (semana 15)
+
+Presentación: `docs/TB2_Presentacion.pptx` (cada diapositiva trae notas del orador). Demo: `docs/GUIA_DEMO.md` (≈ 7 min).
+Reparto sugerido (participación por igual): Nicole → diapositivas 1-7 y demo de frontend; Ximena → diapositivas 8-15 y demo de seguridad.
+
+## Mensajes clave (si solo recuerdan tres cosas)
+1. **El sistema llega al usuario final:** RutaSegura responde en la primera pantalla dónde y cuándo mueren las personas en las vías y qué hacer en cada zona.
+2. **La API está protegida y lo probamos:** roles, CORS, rate limiting, origen del WebSocket, cabeceras y secretos; 41/41 pruebas de API y 19/19 E2E. Las pruebas encontraron un defecto real (un lector podía escribir) y lo corregimos.
+3. **La respuesta al impacto social se sostiene en el tiempo:** las 5 zonas definidas con 2021-2023 explican el 63.3 % de los fallecidos de 2024-2025.
+
+## Preguntas probables del docente (respuestas cortas)
+
+**¿Por qué no usaron React o Angular?**
+Porque la SPA tiene seis vistas y no necesitaba un framework: sin compilación, menos de 70 KB y con una CSP estricta (`script-src 'self'`). La complejidad está en el backend distribuido, no en la interfaz.
+
+**¿Cómo se integra el frontend con la API concentradora?**
+nginx sirve la SPA y reenvía `/api`, `/ws`, `/health` y `/swagger` a la API: el navegador ve un solo origen. El frontend envía el JWT en `Authorization: Bearer`; ante 401 cierra la sesión, ante 403 explica el permiso y ante 429 muestra el `Retry-After`.
+
+**Si nginx es el mismo origen, ¿para qué sirve CORS?**
+Para cualquier otro sitio web que intente llamar a la API desde el navegador de un usuario. Solo los orígenes de `ALLOWED_ORIGINS` reciben `Access-Control-Allow-Origin`; un preflight de otro origen recibe 403 (prueba CP-34).
+
+**¿Qué pasa si alguien modifica el rol en el navegador?**
+Solo cambia lo que ve la interfaz. El rol viaja **firmado** dentro del JWT y la API lo verifica en cada petición: si alguien altera el token, la firma no coincide (401), y si es lector, la API responde 403 (CP-20, CP-25, CP-29).
+
+**¿Cómo funciona el rate limiting? ¿Por qué esos números?**
+Token bucket por IP: 60 fichas de ráfaga que se rellenan a 20 por segundo. La vista Consultar riesgo hace 25 peticiones de golpe (una por hora y la principal), así que la ráfaga de 60 no afecta a un usuario normal y frena a un script abusivo. El experimento E1 aceptó 111 de 200, igual que la teoría (60 + 20 × 2.62 s). El login tiene un límite aparte de 5 por minuto contra la fuerza bruta.
+
+**¿Hay condiciones de carrera en el limitador?**
+El mapa de cubetas es el único estado compartido entre las goroutines que atienden peticiones y está protegido por un `sync.Mutex`; el resto de la API no comparte estado mutable. `go test -race` pasa.
+
+**¿Por qué el WebSocket lleva el token en la URL?**
+El navegador no permite cabeceras personalizadas al abrir un WebSocket. Para compensarlo se verifica el origen (evita el secuestro entre sitios, CP-35), el token expira en 2 h y en producción iría por `wss://` (TLS).
+
+**¿Qué tan segura es la contraseña guardada?**
+Hoy es SHA-256 sin sal: es una limitación declarada. La recomendación es bcrypt o Argon2 (sección 5 del informe).
+
+**Con 50 clientes el p95 pasa los 100 ms, ¿no incumple?**
+El requisito era la predicción bajo 100 ms y se cumple con holgura hasta 10 clientes simultáneos (p99 de 29 ms). Con 50, el throughput se estanca en unas 650 req/s porque el cliente de pruebas y la API compiten por la misma CPU. El cálculo dentro de la API es de 0.1 ms. Para más usuarios se replica la API detrás de nginx.
+
+**¿Cómo saben que las zonas sirven para el futuro y no solo describen el pasado?**
+Validación temporal: definimos zonas y franjas con 2021-2023 y medimos sobre 2024-2025. Coinciden 4 de las 5 zonas críticas, explican el 63.3 % de los fallecidos, el ranking tiene una correlación de Spearman de 0.70 y la franja aprendida concentra 1.54 veces más muertes que una franja al azar.
+
+**¿Qué significa el índice de riesgo de 0 a 1?**
+Combina el peso de la zona (60 %, su porcentaje de fallecidos frente a la zona más crítica) y su perfil horario (40 %, siniestros a esa hora frente a su hora pico). Es una prioridad relativa para ordenar recursos, no una probabilidad de accidente.
+
+**¿Qué corrigieron de la PC4?**
+La interfaz pendiente; el defecto de autorización; CORS abierto; el WebSocket sin verificar el origen; los secretos en el compose; las bases de datos expuestas; los errores que mostraban el detalle de SQL; las etiquetas duplicadas en las métricas; y en el informe, los textos guía olvidados y la numeración de las listas (Tabla 35 del informe).
+
+**¿Qué no se hizo?**
+Replicar el coordinador y entrenar con los 1.16 M de registros en línea. Ambos quedan como recomendación, y lo decimos en la tabla de mejoras.
